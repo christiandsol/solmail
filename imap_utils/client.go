@@ -1,13 +1,16 @@
 package imap_utils
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
+	"github.com/emersion/go-message/mail"
 )
 
 func Connect() (*imapclient.Client, error) {
@@ -65,7 +68,30 @@ func LastNMessages(n uint32, mailbox *imap.SelectData, c *imapclient.Client) ([]
 
 func printBody(body []imapclient.FetchBodySectionBuffer) {
 	for _, buf := range body {
-		fmt.Printf("%v", string(buf.Bytes))
+		r, err := mail.CreateReader(bytes.NewReader(buf.Bytes))
+		if err != nil {
+			fmt.Printf("error parsing email: %v\n", err)
+			continue
+		}
+
+		for {
+			part, err := r.NextPart()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				break
+			}
+
+			switch h := part.Header.(type) {
+			case *mail.InlineHeader:
+				contentType, _, _ := h.ContentType()
+				if contentType == "text/plain" {
+					body, _ := io.ReadAll(part.Body)
+					fmt.Println(string(body))
+				}
+			}
+		}
 	}
 }
 func PrintMessages(messages []*imapclient.FetchMessageBuffer) {
