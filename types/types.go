@@ -6,26 +6,20 @@ import (
 )
 
 type Attachment struct {
-	Filename    string `json:"filename"`
-	ContentType string `json:"content_type"`
-	Size        int    `json:"size"`
-}
-
-type Address struct {
-	Name    string
-	Mailbox string
-	Host    string
+	Filename    string
+	ContentType string
+	Size        int
 }
 
 type Email struct {
-	SeqNum      uint32         `json:"seq_num"`
-	Subject     string         `json:"subject"`
-	From        []imap.Address `json:"from"`
-	To          []imap.Address `json:"to"`
-	CC          []imap.Address `json:"cc"`
-	Date        time.Time      `json:"date"`
-	Body        string         `json:"body"`
-	Attachments []Attachment   `json:"attachments"`
+	SeqNum      uint32
+	Subject     string
+	From        []imap.Address
+	To          []imap.Address
+	CC          []imap.Address
+	Date        time.Time
+	Body        string
+	Attachments []Attachment
 }
 
 type MessageRequest struct {
