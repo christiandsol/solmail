@@ -2,68 +2,37 @@ package imap_utils
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"io"
-	"log"
-	"os"
 
-	"github.com/emersion/go-imap/v2"
+	"github.com/christiandsol/solmail/types"
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/emersion/go-message/mail"
 )
 
-func Connect() (*imapclient.Client, error) {
-	c, err := imapclient.DialTLS("imap.gmail.com:993", nil)
-	if err != nil {
-		log.Fatalf("Failed to connect: %v", err)
-		err = errors.New("[ERROR] Failed to connect")
-		return nil, err
+// ===== UTILITIES ======
+// TODO: Possibly add options parameter for flexibility
+
+func NewEmail(msg *imapclient.FetchMessageBuffer) (types.Email, error) {
+	if msg.Envelope == nil {
+		panic("[PANIC] msg.Envelope is nil, fix options")
 	}
 
-	log.Println("Connected")
-	if err := c.Login(os.Getenv("IMAP_USER"), os.Getenv("IMAP_PASSWORD")).Wait(); err != nil {
-		defer c.Close()
-		log.Fatalf("failed to login: %v", err)
-		err = errors.New("[ERROR] Failed to connect")
-		return nil, err
+	var body string
+	var attachments []types.Attachment
+	for _, buf := range msg.BodySection {
+		body, attachments = ParseBody(buf.Bytes)
 	}
-
-	c.Login(os.Getenv("IMAP_USER"), os.Getenv("IMAP_PASSWORD")).Wait()
-
-	log.Println("Logged in!")
-
-	return c, err
-}
-
-func FetchInbox(c *imapclient.Client) (*imap.SelectData, error) {
-	mailbox, err := c.Select("INBOX", nil).Wait()
-	if err != nil {
-		defer c.Close()
-		err := errors.New("[ERROR] Failed to select inbox")
-		return nil, err
+	email := types.Email{
+		SeqNum:      msg.SeqNum,
+		Subject:     msg.Envelope.Subject,
+		From:        msg.Envelope.From,
+		To:          msg.Envelope.To,
+		Date:        msg.Envelope.Date,
+		Body:        body,
+		Attachments: attachments,
 	}
-	return mailbox, err
-}
-
-func LastNMessages(n uint32, mailbox *imap.SelectData, c *imapclient.Client) ([]*imapclient.FetchMessageBuffer, error) {
-	if n < 1 {
-		panic(fmt.Sprintf("Integer value: %v less than 1", n))
-	}
-	var seqSet imap.SeqSet
-	seqSet.AddRange(mailbox.NumMessages-n, mailbox.NumMessages)
-	fetchOptions := &imap.FetchOptions{
-		Envelope: true,
-		BodySection: []*imap.FetchItemBodySection{
-			{},
-		},
-	}
-
-	messages, err := c.Fetch(seqSet, fetchOptions).Collect()
-	if err != nil {
-		return messages, fmt.Errorf("[ERROR] Failed to get last: %v messages", n)
-	}
-	return messages, err
+	return email, nil
 }
 
 func printBody(body []imapclient.FetchBodySectionBuffer) {
@@ -94,6 +63,7 @@ func printBody(body []imapclient.FetchBodySectionBuffer) {
 		}
 	}
 }
+
 func PrintMessages(messages []*imapclient.FetchMessageBuffer) {
 	for _, msg := range messages {
 		fmt.Printf("[%v] %s — from: %s\n",
